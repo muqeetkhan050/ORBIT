@@ -40,3 +40,17 @@ USER_TIMEZONE = "Australia/Brisbane"
 
 # Secret used to sign the OAuth "state" parameter (see auth.py).
 OAUTH_STATE_SECRET = os.environ["OAUTH_STATE_SECRET"]
+
+SLACK_CLIENT_ID = os.environ["SLACK_CLIENT_ID"]
+SLACK_CLIENT_SECRET = os.environ["SLACK_CLIENT_SECRET"]
+SLACK_REDIRECT_URI = os.environ["SLACK_REDIRECT_URI"]
+
+SLACK_USER_SCOPES = [
+    "search:read",
+    "im:read", "im:history", "im:write",
+    "mpim:read", "mpim:history",
+    "channels:read", "channels:history",
+    "groups:read", "groups:history",
+    "users:read",
+    "chat:write",
+]
