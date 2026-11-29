@@ -6,7 +6,7 @@ import { PageHeader } from '@/src/components/layout/page-header';
 import { apiFetch } from '@/src/lib/api';
 
 // One entry per integration. `apiPath` is set for the ones the backend supports;
-// Slack and Notion don't have a backend yet, so their Connect button only shows a notice.
+// Notion doesn't have a backend yet, so their Connect button only shows a notice.
 type Integration = {
   id: string;
   name: string;
@@ -35,6 +35,7 @@ const INTEGRATIONS: Integration[] = [
     name: 'Slack',
     description: 'Messages and mentions that need your reply.',
     icon: <MessageSquare size={20} />,
+    apiPath: '/api/v1/integrations/slack',
   },
   {
     id: 'notion',
