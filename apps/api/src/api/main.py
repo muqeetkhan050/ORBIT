@@ -1,7 +1,10 @@
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from api.auth import get_current_user_id
 from api.config import FRONTEND_URL
+from api.database import engine
 from api.gmail import router as gmail_router
 
 from api.google_oauth import router as google_oauth_router
@@ -29,6 +32,24 @@ app.include_router(
 @app.get("/")
 def health_check():
     return {"status": "ok"}
+
+
+@app.get("/health")
+def health():
+    """Deep health check for the hosting platform.
+
+    "/" only proves the Python process is running. This also proves the database
+    answers, so a new version that starts but can't reach Postgres counts as
+    unhealthy, and the host keeps the old version running instead of switching.
+    """
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception:
+        # 503 = "service unavailable": the signal hosts use to stop sending traffic here.
+        # No error details in the response: they could reveal internals to the public.
+        return JSONResponse(status_code=503, content={"status": "error", "database": "unreachable"})
+    return {"status": "ok", "database": "ok"}
 
 
 @app.get("/api/v1/me")

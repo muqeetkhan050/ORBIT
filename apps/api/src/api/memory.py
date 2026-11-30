@@ -23,4 +23,14 @@ atexit.register(pool.close)
 
 
 checkpointer = PostgresSaver(pool)
+# Creates the checkpoint tables if they don't exist yet (fresh database).
 checkpointer.setup()
+
+# Supabase exposes every public table through its REST API, so these tables need
+# Row Level Security like all the others (see the RLS migration). We do it here,
+# right after setup(), because on a fresh database these tables only exist from
+# this point on. Safe to run on every startup: enabling RLS twice changes nothing.
+CHECKPOINT_TABLES = ["checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"]
+with pool.connection() as conn:
+    for table in CHECKPOINT_TABLES:
+        conn.execute(f"ALTER TABLE public.{table} ENABLE ROW LEVEL SECURITY")

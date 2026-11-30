@@ -1,0 +1,121 @@
+# CI = Continuous Integration: a robot that checks every push and pull request.
+#
+# GitHub reads every .yml file in .github/workflows/ and runs it on its own
+# machines (fresh Ubuntu computers that exist only for this run). If any step
+# fails, the check turns red on GitHub, and with branch protection turned on,
+# a red pull request can't be merged into main, so it can't reach production.
+
+name: CI
+
+# WHEN to run: on every push to main, and on every pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# If you push again while an older run for the same branch is still going,
+# cancel the old one: only the newest code matters.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # -------------------------------------------------------------------------
+  # Job 1: the website. Runs in parallel with Job 2.
+  # -------------------------------------------------------------------------
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      # The build needs these variables to exist. They're fake: the build only
+      # compiles the code, it never talks to Supabase or the API.
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-key
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    steps:
+      # Download your repository onto the machine.
+      - uses: actions/checkout@v4
+
+      # Install Node 22 (the version you use locally), and cache downloaded
+      # npm packages between runs so installs are fast.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      # npm ci (not npm install): installs EXACTLY the versions in package-lock.json,
+      # so CI tests the same packages production will use.
+      - run: npm ci
+
+      # Code-quality rules (unused variables, hooks rules, no `any`...).
+      - run: npm run lint
+
+      # The exact build Vercel will run. It also type-checks every file.
+      # If this fails here, it would have failed in production.
+      - run: npm run build
+
+  # -------------------------------------------------------------------------
+  # Job 2: the API, tested against a real, brand-new Postgres database.
+  # -------------------------------------------------------------------------
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+
+    # A throwaway Postgres server that runs next to this job and is deleted after.
+    # Testing on an EMPTY database is the point: it's exactly what your first
+    # production deploy will see (it would have caught the RLS migration bug).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: orbit_ci
+        ports:
+          - 5432:5432
+        # Wait until Postgres actually accepts connections before the steps start.
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/orbit_ci
+      # config.py crashes on startup if any of these is missing (os.environ[...]),
+      # so CI provides fake values. No test calls Google, Slack or Gemini.
+      FRONTEND_URL: http://localhost:3000
+      SUPABASE_URL: https://example.supabase.co
+      OAUTH_STATE_SECRET: ci-only-not-a-real-secret
+      GEMINI_API_KEY: ci-placeholder
+      GOOGLE_CLIENT_ID: ci-placeholder
+      GOOGLE_CLIENT_SECRET: ci-placeholder
+      GOOGLE_REDIRECT_URI: http://localhost:8000/api/v1/integrations/google/callback
+      GMAIL_REDIRECT_URI: http://localhost:8000/api/v1/integrations/gmail/callback
+      SLACK_CLIENT_ID: ci-placeholder
+      SLACK_CLIENT_SECRET: ci-placeholder
+      SLACK_REDIRECT_URI: https://example.com/api/v1/integrations/slack/callback
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Install uv (it also installs the Python version from pyproject.toml).
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      # --frozen: install EXACTLY what uv.lock says, and fail if the lock file is
+      # out of date with pyproject.toml (someone forgot to commit it).
+      - run: uv sync --frozen
+
+      # Build the whole database from zero with every migration, in order.
+      # This is the same command your production deploy will run.
+      - run: uv run alembic upgrade head
+
+      # Run every test in tests/. Any failure makes the job red.
+      - run: uv run pytest -q
