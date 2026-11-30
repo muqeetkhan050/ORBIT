@@ -18,11 +18,11 @@ export function PageHeader({
   width?: string; // match the page content's max width so the text lines up
 }) {
   return (
-    <header className={`flex ${HEADER_HEIGHT} shrink-0 items-center border-b bg-white px-8`}>
+    <header className={`flex ${HEADER_HEIGHT} shrink-0 items-center border-b-2 border-ink bg-paper px-8`}>
       <div className={`mx-auto flex w-full ${width} items-center justify-between gap-4`}>
         <div className="min-w-0">
-          <h1 className="truncate text-2xl font-semibold tracking-tight">{title}</h1>
-          {subtitle && <p className="mt-1 truncate text-sm text-gray-500">{subtitle}</p>}
+          <h1 className="heading-display truncate text-3xl">{title}</h1>
+          {subtitle && <p className="mt-1.5 truncate text-sm text-gray-600">{subtitle}</p>}
         </div>
         {actions && <div className="flex shrink-0 items-center gap-3">{actions}</div>}
       </div>

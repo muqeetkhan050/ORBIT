@@ -1,49 +1,14 @@
 'use client';
 
-import { CalendarDays, CheckCircle2, FileText, Mail, MessageSquare } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/src/components/layout/page-header';
-import { apiFetch } from '@/src/lib/api';
-
-// One entry per integration. `apiPath` is set for the ones the backend supports;
-// Notion doesn't have a backend yet, so their Connect button only shows a notice.
-type Integration = {
-  id: string;
-  name: string;
-  description: string;
-  icon: React.ReactNode;
-  apiPath?: string; // e.g. /api/v1/integrations/gmail -> has /status and /connect
-};
-
-const INTEGRATIONS: Integration[] = [
-  {
-    id: 'calendar',
-    name: 'Google Calendar',
-    description: 'Your meetings on the Today page, and booking events from chat.',
-    icon: <CalendarDays size={20} />,
-    apiPath: '/api/v1/integrations/google',
-  },
-  {
-    id: 'gmail',
-    name: 'Gmail',
-    description: 'Email priorities, meeting prep, and sending emails from chat.',
-    icon: <Mail size={20} />,
-    apiPath: '/api/v1/integrations/gmail',
-  },
-  {
-    id: 'slack',
-    name: 'Slack',
-    description: 'Messages and mentions that need your reply.',
-    icon: <MessageSquare size={20} />,
-    apiPath: '/api/v1/integrations/slack',
-  },
-  {
-    id: 'notion',
-    name: 'Notion',
-    description: 'Your notes and docs, used as context for prep and answers.',
-    icon: <FileText size={20} />,
-  },
-];
+import {
+  INTEGRATIONS,
+  fetchIntegrationStatus,
+  startConnect,
+  type Integration,
+} from '@/src/lib/integrations';
 
 // true = connected, false = not connected, null = still checking
 type Statuses = Record<string, boolean | null>;
@@ -56,25 +21,16 @@ export default function IntegrationsPage() {
   useEffect(() => {
     for (const item of INTEGRATIONS) {
       if (!item.apiPath) continue;
-      apiFetch(`${item.apiPath}/status`)
-        .then((res) => res.json())
-        .then((data) => setStatuses((prev) => ({ ...prev, [item.id]: Boolean(data.connected) })))
+      fetchIntegrationStatus(item)
+        .then((s) => setStatuses((prev) => ({ ...prev, [item.id]: s.connected })))
         .catch(() => setStatuses((prev) => ({ ...prev, [item.id]: false })));
     }
   }, []);
 
   function connect(item: Integration) {
-    if (!item.apiPath) {
-      setNotice(`${item.name} isn't available yet. It's coming soon.`);
-      return;
-    }
-    // Same flow as the Inbox/Calendar pages: get the Google URL (with signed state), then go there.
-    apiFetch(`${item.apiPath}/connect`)
-      .then((res) => res.json())
-      .then((data) => {
-        window.location.href = data.url;
-      })
-      .catch(() => setNotice(`Couldn't start connecting ${item.name}. Try again.`));
+    startConnect(item).catch((err: Error) =>
+      setNotice(item.apiPath ? `Couldn't start connecting ${item.name}. Try again.` : err.message),
+    );
   }
 
   return (
@@ -116,29 +72,27 @@ function IntegrationRow({
   status: boolean | null;
   onConnect: () => void;
 }) {
+  const Icon = item.icon;
   return (
     <div className="flex items-center gap-4 px-6 py-5">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-gray-50 text-gray-700">
-        {item.icon}
+      <div className={`icon-tile h-11 w-11 ${item.color}`}>
+        <Icon size={20} />
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="font-medium text-gray-900">{item.name}</p>
-        <p className="mt-0.5 text-sm text-gray-500">{item.description}</p>
+        <p className="text-base font-bold">{item.name}</p>
+        <p className="mt-0.5 text-sm text-gray-600">{item.description}</p>
       </div>
 
       {status === null ? (
-        <span className="shrink-0 text-sm text-gray-400">Checking…</span>
+        <span className="shrink-0 font-mono text-xs text-gray-500">Checking…</span>
       ) : status ? (
-        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 text-sm font-medium text-green-700 ring-1 ring-green-200">
+        <span className="flex shrink-0 items-center gap-1.5 rounded-md border-2 border-ink bg-lime-300 px-3 py-1 text-sm font-bold">
           <CheckCircle2 size={15} />
           Connected
         </span>
       ) : (
-        <button
-          onClick={onConnect}
-          className="shrink-0 rounded-lg bg-black px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
-        >
+        <button onClick={onConnect} className="btn btn-primary shrink-0">
           Connect
         </button>
       )}

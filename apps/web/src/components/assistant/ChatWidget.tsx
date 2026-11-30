@@ -10,7 +10,7 @@ type ChatMessage = {
   role: 'user' | 'assistant';
   content: string;
   action?: string | null;
-  params?: Record<string, any>;
+  params?: Record<string, unknown>; // the tool's arguments (e.g. to/subject/body); only stored, never read
   confirmed?: boolean;
   cancelled?: boolean;
   pending?: boolean;
@@ -90,8 +90,8 @@ export function ChatWidget() {
     <>
       {open && (
         <div className="fixed bottom-24 right-6 z-50 flex h-[500px] w-96 flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xl">
-          <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3">
-            <span className="text-sm font-semibold text-neutral-900">Assistant</span>
+          <div className="flex items-center justify-between border-b-2 border-ink bg-accent px-4 py-3">
+            <span className="heading-display text-base">Assistant</span>
             <button onClick={() => setOpen(false)} className="text-neutral-400 hover:text-neutral-600">
               <X size={18} />
             </button>
@@ -166,7 +166,7 @@ export function ChatWidget() {
             <button
               onClick={sendMessage}
               disabled={loading}
-              className="rounded-lg bg-black px-3 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+              className="btn btn-primary px-3"
             >
               {loading ? '...' : 'Send'}
             </button>
@@ -176,7 +176,7 @@ export function ChatWidget() {
 
       <button
         onClick={() => setOpen((prev) => !prev)}
-        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-black text-white shadow-lg hover:bg-gray-800"
+        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full border-2 border-ink bg-accent text-ink shadow-lg transition hover:-translate-x-px hover:-translate-y-px active:translate-x-1 active:translate-y-1 active:shadow-none"
       >
         {open ? <X size={22} /> : <MessageCircle size={22} />}
       </button>

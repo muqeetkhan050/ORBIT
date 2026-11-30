@@ -1,21 +1,144 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ---------------------------------------------------------------------------
+   Orbit's look: warm paper background, black ink, thick borders, hard shadows.
+
+   We override Tailwind's own design tokens here, so classes the pages already use
+   (bg-white, bg-gray-50, shadow-sm, rounded-2xl, font-sans) switch to the new style
+   everywhere at once, without editing every page.
+   --------------------------------------------------------------------------- */
+@theme {
+  /* Fonts come from next/font in app/layout.tsx (it sets these CSS variables). */
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), var(--font-body), sans-serif;
+  --font-mono: var(--font-mono-face), ui-monospace, monospace;
+
+  /* Surfaces */
+  --color-paper: #f2ede3; /* page background */
+  --color-white: #fffcf5; /* cards: a warm off-white instead of pure white */
+  --color-gray-50: #f2ede3; /* old "light grey" backgrounds become paper */
+  --color-gray-100: #e9e2d4; /* hover backgrounds */
+  --color-black: #141414;
+  --color-ink: #141414; /* borders, shadows, text */
+  --color-line: #ddd5c5; /* thin dividers inside cards */
+  --color-accent: #ffd43b; /* yellow highlight, used sparingly */
+
+  /* Hard, offset shadows (no blur) instead of soft grey glows */
+  --shadow-sm: 4px 4px 0 0 var(--color-ink);
+  --shadow-lg: 5px 5px 0 0 var(--color-ink);
+  --shadow-xl: 6px 6px 0 0 var(--color-ink);
+
+  /* Tighter corners */
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
 }
 
-* {
-  box-sizing: border-box;
+@layer base {
+  /* Default colour for every border and divider: a soft line, not black.
+     Cards override this below to get the thick black outline. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-line);
+  }
+
+  html,
+  body {
+    margin: 0;
+    min-height: 100%;
+  }
+
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-ink);
+  }
 }
 
-html,
-body {
-  margin: 0;
-  min-height: 100%;
+/* Any bordered box with a shadow is a "card": give it the thick black outline.
+   (Class selectors only, so this matches the existing pages automatically.) */
+.border.shadow-sm,
+.border.shadow-lg,
+.border.shadow-xl {
+  border-width: 2px;
+  border-color: var(--color-ink);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
+@layer components {
+  /* Big, tight, black headings, like a poster. */
+  .heading-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+
+  /* Small all-caps label above sections ("TOOLS", "YOUR DAY"...). */
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #6b6457;
+  }
+
+  /* Coloured square icon tile with a black outline. Set the colour with bg-*. */
+  .icon-tile {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--color-ink);
+    border-radius: 0.375rem;
+    color: var(--color-ink);
+  }
+
+  /* Buttons that "press down" when clicked: the shadow shrinks as the button moves. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 2px solid var(--color-ink);
+    border-radius: 0.375rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    box-shadow: 3px 3px 0 0 var(--color-ink);
+    transition:
+      transform 80ms ease,
+      box-shadow 80ms ease;
+  }
+  .btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 0 var(--color-ink);
+  }
+  .btn:active {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 0 var(--color-ink);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    transform: none;
+    box-shadow: 3px 3px 0 0 var(--color-ink);
+  }
+  .btn-primary {
+    background: var(--color-ink);
+    color: #fffcf5;
+  }
+  .btn-accent {
+    background: var(--color-accent);
+    color: var(--color-ink);
+  }
+  .btn-plain {
+    background: #fffcf5;
+    color: var(--color-ink);
+  }
 }

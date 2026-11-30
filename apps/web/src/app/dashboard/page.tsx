@@ -122,12 +122,12 @@ export default function DashboardPage() {
         actions={
           <>
             {data && !loading && (
-              <span className="text-xs text-gray-400">Updated {minutesAgo(data.generated_at)}</span>
+              <span className="font-mono text-xs text-gray-600">Updated {minutesAgo(data.generated_at)}</span>
             )}
             <button
               onClick={() => reload(true)}
               disabled={loading}
-              className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
+              className="btn btn-plain"
             >
               <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
               {loading ? 'Updating…' : 'Refresh'}
@@ -154,18 +154,21 @@ export default function DashboardPage() {
             <div className="grid gap-4 md:grid-cols-3">
               <StatCard
                 icon={<CalendarDays size={18} />}
+                color="bg-sky-300"
                 label="Meetings"
                 value={String(data.meeting_count)}
                 description="Today"
               />
               <StatCard
                 icon={<CheckCircle2 size={18} />}
+                color="bg-lime-300"
                 label="Priorities"
                 value={data.ai_error ? '–' : String(data.priorities.length)}
                 description="Need your attention"
               />
               <StatCard
                 icon={<AlertTriangle size={18} />}
+                color="bg-rose-300"
                 label="Urgent"
                 value={data.ai_error ? '–' : String(highCount)}
                 description="High urgency"
@@ -188,17 +191,19 @@ export default function DashboardPage() {
 
             {/* AI summary of the day */}
             <section className="rounded-2xl border bg-white p-6 shadow-sm">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <Sparkles size={17} />
-                YOUR DAY
+              <div className="flex items-center gap-3">
+                <span className="icon-tile h-8 w-8 bg-accent">
+                  <Sparkles size={16} />
+                </span>
+                <span className="eyebrow">Your day</span>
               </div>
-              <p className="mt-3 text-base leading-7 text-gray-800">{data.summary}</p>
+              <p className="mt-4 text-lg leading-8 text-ink">{data.summary}</p>
             </section>
 
             {/* Priorities: one card per email that needs action */}
             <section className="rounded-2xl border bg-white shadow-sm">
-              <div className="border-b px-6 py-4">
-                <h2 className="font-semibold">Priorities</h2>
+              <div className="border-b-2 border-ink px-6 py-4">
+                <h2 className="heading-display text-xl">Priorities</h2>
                 <p className="mt-0.5 text-xs text-gray-500">From your emails in the last 48 hours</p>
               </div>
               {data.priorities.length === 0 ? (
@@ -228,8 +233,8 @@ export default function DashboardPage() {
 
             {/* Today's real calendar */}
             <section className="rounded-2xl border bg-white shadow-sm">
-              <div className="border-b px-6 py-4">
-                <h2 className="font-semibold">Today</h2>
+              <div className="border-b-2 border-ink px-6 py-4">
+                <h2 className="heading-display text-xl">Today</h2>
               </div>
               {data.schedule.length === 0 ? (
                 <p className="px-6 py-8 text-center text-sm text-gray-400">No meetings today.</p>
@@ -292,11 +297,13 @@ function PriorityRow({ priority }: { priority: Priority }) {
 function PrepCard({ prep }: { prep: MeetingPrep }) {
   return (
     <div className="rounded-2xl border bg-white p-6 shadow-sm">
-      <div className="flex items-center gap-2 text-sm font-medium">
-        <ClipboardList size={17} />
-        PREPARE
+      <div className="flex items-center gap-3">
+        <span className="icon-tile h-8 w-8 bg-violet-300">
+          <ClipboardList size={16} />
+        </span>
+        <span className="eyebrow">Prepare</span>
       </div>
-      <h3 className="mt-3 text-lg font-semibold">{prep.title}</h3>
+      <h3 className="heading-display mt-4 text-2xl">{prep.title}</h3>
       {prep.when && <p className="mt-0.5 text-sm text-gray-500">{prep.when}</p>}
       <p className="mt-3 text-sm leading-6 text-gray-700">{prep.context}</p>
       <ul className="mt-4 space-y-2">
@@ -323,23 +330,26 @@ function PrepCard({ prep }: { prep: MeetingPrep }) {
 
 function StatCard({
   icon,
+  color,
   label,
   value,
   description,
 }: {
   icon: React.ReactNode;
+  color: string; // tile colour, e.g. bg-sky-300
   label: string;
   value: string;
   description: string;
 }) {
   return (
     <div className="rounded-2xl border bg-white p-5 shadow-sm">
-      <div className="flex items-center gap-2 text-sm text-gray-500">
-        {icon}
-        {label}
+      <div className="flex items-start justify-between">
+        <span className={`icon-tile h-10 w-10 ${color}`}>{icon}</span>
+        {/* Zero-padded mono number: 3 -> "03" */}
+        <span className="font-mono text-4xl font-bold">{value.padStart(2, '0')}</span>
       </div>
-      <div className="mt-4 text-2xl font-semibold">{value}</div>
-      <p className="mt-1 text-xs text-gray-500">{description}</p>
+      <p className="heading-display mt-5 text-lg">{label}</p>
+      <p className="mt-0.5 text-xs text-gray-600">{description}</p>
     </div>
   );
 }
@@ -347,9 +357,9 @@ function StatCard({
 function ScheduleItem({ time, title }: { time: string; title: string }) {
   return (
     <div className="flex items-center gap-6 px-6 py-4">
-      <span className="w-14 text-sm font-medium text-gray-500">{time}</span>
-      <div className="h-2 w-2 rounded-full bg-black" />
-      <p className="flex-1 text-sm font-medium">{title}</p>
+      <span className="w-16 font-mono text-sm font-semibold text-gray-600">{time}</span>
+      <div className="h-2.5 w-2.5 rotate-45 bg-accent ring-2 ring-ink" />
+      <p className="flex-1 text-sm font-semibold">{title}</p>
     </div>
   );
 }
