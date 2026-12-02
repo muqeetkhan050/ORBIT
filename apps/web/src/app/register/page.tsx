@@ -8,6 +8,7 @@ import { createClient } from '../../lib/supabase/client';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +20,12 @@ export default function RegisterPage() {
     setLoading(true);
 
     const supabase = createClient();
-    const { error } = await supabase.auth.signUp({ email, password });
+    // full_name is the same key Settings writes and the dashboard/sidebar read.
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { full_name: name.trim() } },
+    });
 
     setLoading(false);
 
@@ -38,6 +44,15 @@ export default function RegisterPage() {
         className="w-full max-w-sm space-y-4 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm"
       >
         <h1 className="text-xl font-semibold text-neutral-900">Create your account</h1>
+
+        <input
+          type="text"
+          placeholder="Your name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+          className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+        />
 
         <input
           type="email"
