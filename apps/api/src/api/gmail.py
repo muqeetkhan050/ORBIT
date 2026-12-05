@@ -17,6 +17,7 @@ from api.config import (
 from api.database import SessionLocal
 from api.models import Integration
 from api.auth import create_oauth_state, get_current_user_id, read_oauth_state
+from api.today_cache import clear as clear_today_cache
 
 router = APIRouter()
 
@@ -106,6 +107,7 @@ def callback(code: str, state: str):
     tokens = response.json()
 
     save_tokens(user_id, tokens)
+    clear_today_cache(user_id)  # the dashboard's saved copy says "not connected" — drop it
 
     return RedirectResponse(f"{FRONTEND_INBOX_URL}?connected=true")
 
