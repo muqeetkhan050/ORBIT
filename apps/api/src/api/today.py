@@ -11,6 +11,7 @@ from api.config import USER_TIMEZONE
 from api.gmail import fetch_recent_emails
 from api.google_oauth import fetch_today_events
 from api.llm import model
+from api.today_cache import CACHE_SECONDS, cache as _cache
 
 # ---------------------------------------------------------------------------
 # The SHAPE of the "Today" dashboard data.
@@ -158,8 +159,6 @@ def fallback_summary(events: list[dict] | None) -> str:
 
 router = APIRouter()
 
-CACHE_SECONDS = 30 * 60
-_cache: dict[str, tuple[float, dict]] = {}  # user_id -> (time built, response)
 
 
 def format_schedule(events: list[dict]) -> list[dict]:
