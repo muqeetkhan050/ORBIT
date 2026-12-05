@@ -106,7 +106,7 @@ export default function DashboardPage() {
       .auth.getUser()
       .then(({ data }) => {
         const email = data.user?.email ?? '';
-        setName(data.user?.user_metadata?.full_name ?? email.split('@')[0]);
+        setName(data.user?.user_metadata?.full_name || email.split('@')[0]);
       });
   }, []);
 
