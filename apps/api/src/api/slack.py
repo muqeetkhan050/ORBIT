@@ -118,6 +118,47 @@ def search_slack_messages(user_id: str, query: str, limit: int = 10) -> list[dic
     return results
 
 
+def find_slack_user(user_id: str, name: str) -> list[dict]:
+    """People in my workspace whose name contains `name` (case-insensitive). At most 5.
+
+    Returns candidates, not one guess: if two people match ("Ali K", "Ali R"),
+    the agent must ask which one instead of messaging the wrong person.
+    """
+    members = slack_api(user_id, "users.list", limit=200)["members"]
+    wanted = name.strip().lower()
+
+    matches = []
+    for member in members:
+        # Skip people who can't receive messages: removed accounts, apps, and Slackbot
+        # (Slackbot reports is_bot=False, so it needs its own check).
+        if member.get("deleted") or member.get("is_bot") or member["id"] == "USLACKBOT":
+            continue
+        profile = member.get("profile", {})
+        names = [member.get("name", ""), profile.get("real_name", ""), profile.get("display_name", "")]
+        if any(wanted in n.lower() for n in names if n):
+            matches.append({
+                "id": member["id"],
+                "name": profile.get("display_name") or profile.get("real_name") or member.get("name"),
+                "real_name": profile.get("real_name", ""),
+            })
+    return matches[:5]
+
+
+def send_slack_message(user_id: str, to: str, text: str) -> dict:
+    """Send `text` AS ME to a person (Slack user ID "U…") or a channel ID ("C…").
+
+    This really posts to Slack and can't be undone. Never call it without the user's
+    explicit confirmation of the exact recipient and text: the agent layer enforces that.
+    """
+    channel = to
+    if to.startswith("U"):
+        # A person: open (or reuse) our DM conversation with them to get its "D…" ID.
+        channel = slack_api(user_id, "conversations.open", users=to)["channel"]["id"]
+
+    sent = slack_api(user_id, "chat.postMessage", channel=channel, text=text)
+    return {"sent": True, "to": to, "time": readable_time(sent["ts"])}
+
+
 def save_slack_token(user_id: str, access_token: str, team_id: str, team_name: str):
     # One row per (user, provider): update it if it exists, otherwise create it.
     db = SessionLocal()
