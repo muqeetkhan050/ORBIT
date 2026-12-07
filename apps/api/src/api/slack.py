@@ -1,5 +1,9 @@
 from urllib.parse import urlencode
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
@@ -11,6 +15,7 @@ from api.config import (
     SLACK_CLIENT_SECRET,
     SLACK_REDIRECT_URI,
     SLACK_USER_SCOPES,
+    USER_TIMEZONE,
 )
 from api.database import SessionLocal
 from api.models import Integration
@@ -41,6 +46,76 @@ def slack_api(user_id: str, method: str, **params) -> dict:
     if not data.get("ok"):
         raise HTTPException(status_code=502, detail=f"Slack error: {data.get('error')}")
     return data
+
+
+_name_cache: dict[str, str] = {}  # Slack user ID -> name, kept while the server runs
+
+
+def user_name(user_id: str, slack_user_id: str) -> str:
+    """Slack user ID (like U07ABC123) -> a readable name. Cached: names rarely change."""
+    if slack_user_id in _name_cache:
+        return _name_cache[slack_user_id]
+
+    data = slack_api(user_id, "users.info", user=slack_user_id)
+    profile = data["user"]["profile"]
+    name = profile.get("display_name") or profile.get("real_name") or slack_user_id
+
+    _name_cache[slack_user_id] = name
+    return name
+
+def readable_time(ts: str) -> str:
+    moment = datetime.fromtimestamp(float(ts), ZoneInfo(USER_TIMEZONE))
+    return moment.strftime("%a %d %b %H:%M")
+
+
+
+def fetch_recent_dms(user_id: str, limit: int = 10) -> list[dict]:
+    """My latest direct messages (sent and received), newest first."""
+    conversations = slack_api(user_id, "conversations.list", types="im", limit=20)["channels"]
+
+    messages = []
+    for conversation in conversations:
+        try:
+            history = slack_api(user_id, "conversations.history", channel=conversation["id"], limit=limit)
+        except HTTPException:
+            continue  # some DMs (like Slackbot's) can't be read with a user token: skip them
+        for message in history["messages"]:
+            sender = message.get("user")
+            messages.append({
+                "from": user_name(user_id, sender) if sender else message.get("username", "a bot"),
+                "text": message.get("text", ""),
+                "time": readable_time(message["ts"]),
+                "ts": float(message["ts"]),
+            })
+
+    messages.sort(key=lambda m: m["ts"], reverse=True)
+    for m in messages:
+        del m["ts"]
+    return messages[:limit]
+
+
+def search_slack_messages(user_id: str, query: str, limit: int = 10) -> list[dict]:
+    """Search my Slack (DMs and channels) with Slack's search syntax, newest first.
+
+    query examples: "report", "from:@ali", "in:#general deadline", "is:dm".
+    One Slack call total, unlike fetch_recent_dms (one call per conversation).
+    """
+    data = slack_api(
+        user_id, "search.messages", query=query, count=limit, sort="timestamp", sort_dir="desc"
+    )
+
+    results = []
+    for match in data["messages"]["matches"]:
+        sender = match.get("user")
+        channel = match.get("channel", {})
+        is_dm = channel.get("is_im") or channel.get("is_mpim")
+        results.append({
+            "from": user_name(user_id, sender) if sender else match.get("username", "a bot"),
+            "where": "DM" if is_dm else f"#{channel.get('name', '?')}",
+            "text": match.get("text", ""),
+            "time": readable_time(match["ts"]),
+        })
+    return results
 
 
 def save_slack_token(user_id: str, access_token: str, team_id: str, team_name: str):
