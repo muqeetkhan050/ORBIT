@@ -8,7 +8,8 @@ from api.gmail import fetch_gmail_messages
 from api.supervisor_graph import model, supervisor_graph
 from api.gmail_agent import gmail_agent
 from api.calendar_agent import calendar_agent
-from api.supervisor_tools import calendar_thread_id, gmail_thread_id
+from api.slack_agent import slack_agent
+from api.supervisor_tools import calendar_thread_id, gmail_thread_id, slack_thread_id
 from api.auth import get_current_user_id
 
 router = APIRouter()
@@ -69,7 +70,7 @@ def extract_result(result: dict) -> dict:
 
 
 def reset_conversation(user_id: str):
-    """Wipe the saved state of the supervisor and both sub-agents.
+    """Wipe the saved state of the supervisor and all sub-agents.
 
     Used after a crash. A run that fails partway (e.g. Gemini 429 right after an
     email was sent) leaves the graphs looking "paused". If we kept that state,
@@ -78,6 +79,7 @@ def reset_conversation(user_id: str):
     supervisor_graph.checkpointer.delete_thread(f"supervisor:{user_id}")
     gmail_agent.checkpointer.delete_thread(gmail_thread_id(user_id))
     calendar_agent.checkpointer.delete_thread(calendar_thread_id(user_id))
+    slack_agent.checkpointer.delete_thread(slack_thread_id(user_id))
 
 
 def error_response(error: Exception, user_id: str) -> dict:

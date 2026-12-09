@@ -4,6 +4,7 @@ from langgraph.types import interrupt, Command
 
 from api.calendar_agent import calendar_agent
 from api.gmail_agent import gmail_agent
+from api.slack_agent import slack_agent
 
 
 
@@ -57,4 +58,14 @@ def gmail_agent_tool(request: str, config: RunnableConfig) -> str:
     # can't choose (or fake) which user it acts for.
     user_id = config["configurable"]["user_id"]
     return run_sub_agent(gmail_agent, gmail_thread_id(user_id), user_id, request)
-    
+
+
+def slack_thread_id(user_id: str) -> str:
+    return f"slack:{user_id}"
+
+
+@tool
+def slack_agent_tool(request: str, config: RunnableConfig) -> str:
+    """Delegate a Slack request (reading recent DMs, searching messages, or sending a direct message) to the Slack specialist agent."""
+    user_id = config["configurable"]["user_id"]
+    return run_sub_agent(slack_agent, slack_thread_id(user_id), user_id, request)
