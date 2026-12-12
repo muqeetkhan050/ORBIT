@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from langgraph.types import Command
@@ -89,6 +89,9 @@ def error_response(error: Exception, user_id: str) -> dict:
         reset_conversation(user_id)
     except Exception as reset_error:
         print(f"reset_conversation failed: {reset_error!r}")
+    if isinstance(error, HTTPException) and error.status_code == 401:
+        # An app's access expired (or was never connected): say which, and how to fix it.
+        return {"action": None, "error": True, "message": str(error.detail)}
     if "RESOURCE_EXHAUSTED" in str(error) or "429" in str(error):
         reason = "the Gemini API quota is used up for now"
     else:

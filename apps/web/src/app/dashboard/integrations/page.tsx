@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { PageHeader } from '@/src/components/layout/page-header';
 import {
   INTEGRATIONS,
+  disconnect,
   fetchIntegrationStatus,
   startConnect,
   type Integration,
@@ -33,6 +34,12 @@ export default function IntegrationsPage() {
     );
   }
 
+  function disconnectApp(item: Integration) {
+    disconnect(item)
+      .then(() => setStatuses((prev) => ({ ...prev, [item.id]: false })))
+      .catch((err: Error) => setNotice(err.message));
+  }
+
   return (
     <div className="min-h-screen">
       <PageHeader title="Integrations" subtitle="Connect the apps Orbit can read and act in." />
@@ -55,6 +62,7 @@ export default function IntegrationsPage() {
               // Unsupported ones are simply "not connected"; supported ones start as "checking".
               status={item.apiPath ? (statuses[item.id] ?? null) : false}
               onConnect={() => connect(item)}
+              onDisconnect={() => disconnectApp(item)}
             />
           ))}
         </div>
@@ -67,10 +75,12 @@ function IntegrationRow({
   item,
   status,
   onConnect,
+  onDisconnect,
 }: {
   item: Integration;
   status: boolean | null;
   onConnect: () => void;
+  onDisconnect: () => void;
 }) {
   const Icon = item.icon;
   return (
@@ -87,10 +97,15 @@ function IntegrationRow({
       {status === null ? (
         <span className="shrink-0 font-mono text-xs text-gray-500">Checking…</span>
       ) : status ? (
-        <span className="flex shrink-0 items-center gap-1.5 rounded-md border-2 border-ink bg-lime-300 px-3 py-1 text-sm font-bold">
-          <CheckCircle2 size={15} />
-          Connected
-        </span>
+        <div className="flex shrink-0 items-center gap-3">
+          <button onClick={onDisconnect} className="text-xs font-medium text-gray-500 underline hover:text-gray-800">
+            Disconnect
+          </button>
+          <span className="flex items-center gap-1.5 rounded-md border-2 border-ink bg-lime-300 px-3 py-1 text-sm font-bold">
+            <CheckCircle2 size={15} />
+            Connected
+          </span>
+        </div>
       ) : (
         <button onClick={onConnect} className="btn btn-primary shrink-0">
           Connect

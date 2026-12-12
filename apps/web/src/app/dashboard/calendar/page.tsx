@@ -1,15 +1,32 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { PageHeader } from '@/src/components/layout/page-header'
 import { apiFetch } from '@/src/lib/api'
+import { disconnect, findIntegration } from '@/src/lib/integrations'
 
 
 
 export default function CalendarPage() {
 
   const [connected, setConnected] = useState<boolean | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  function handleDisconnect() {
+    disconnect(findIntegration('calendar'))
+      .then(() => setConnected(false))
+      .catch((err: Error) => setNotice(err.message))
+  }
+
+  // The backend answered 401: Google no longer accepts the saved access
+  // (it already deleted it), so show the Connect button with an explanation.
+  // useCallback keeps the same function between renders, so the child's
+  // useEffect (which lists it as a dependency) doesn't re-run and refetch.
+  const handleExpired = useCallback(() => {
+    setNotice('Your Google Calendar access expired. Connect again to continue.')
+    setConnected(false)
+  }, [])
 
   useEffect(() => {
     apiFetch(`/api/v1/integrations/google/status`)
@@ -34,13 +51,18 @@ export default function CalendarPage() {
       <PageHeader title="Calendar" subtitle="Your schedule, understood by AURA." />
 
       <div className="mx-auto w-full max-w-3xl px-6 py-10">
+      {notice && (
+        <p className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {notice}
+        </p>
+      )}
 
       {connected === null ? (
         <div className="rounded-2xl border border-neutral-200 bg-white p-10 text-center text-sm text-neutral-400">
           Checking calendar connection…
         </div>
       ) : connected ? (
-        <ConnectedCalendar onDisconnect={() => setConnected(false)} />
+        <ConnectedCalendar onDisconnect={handleDisconnect} onExpired={handleExpired} />
       ) : (
         <ConnectEmptyState onConnect={handleConnect} />
       )}
@@ -102,19 +124,29 @@ type CalendarEvent = {
   end?: { date?: string; dateTime?: string }
 }
 
-function ConnectedCalendar({ onDisconnect }: { onDisconnect: () => void }) {
+function ConnectedCalendar({
+  onDisconnect,
+  onExpired,
+}: {
+  onDisconnect: () => void
+  onExpired: () => void
+}) {
   const [events, setEvents] = useState<CalendarEvent[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     apiFetch(`/api/v1/integrations/google/events`)
       .then((res) => {
+        if (res.status === 401) {
+          onExpired()
+          return null
+        }
         if (!res.ok) throw new Error('request failed')
         return res.json()
       })
-      .then((data) => setEvents(data))
+      .then((data) => data && setEvents(data))
       .catch(() => setError('Could not load your calendar events.'))
-  }, [])
+  }, [onExpired])
 
   return (
     <div className="rounded-2xl border border-neutral-200 bg-white p-8">

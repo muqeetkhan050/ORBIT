@@ -140,3 +140,10 @@ export async function startConnect(item: Integration): Promise<void> {
   const data = await res.json();
   window.location.href = data.url;
 }
+
+// Really disconnects: the backend deletes the saved token, so Orbit stops reading this app.
+export async function disconnect(item: Integration): Promise<void> {
+  if (!item.apiPath) return;
+  const res = await apiFetch(`${item.apiPath}/disconnect`, { method: 'DELETE' });
+  if (!res.ok) throw new Error(`Couldn't disconnect ${item.name}. Try again.`);
+}

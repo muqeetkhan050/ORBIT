@@ -17,6 +17,7 @@ from api.config import (
 from api.database import SessionLocal
 from api.models import Integration
 from api.auth import create_oauth_state, get_current_user_id, read_oauth_state
+from api.integration_store import access_expired, delete_integration
 from api.today_cache import clear as clear_today_cache
 
 router = APIRouter()
@@ -118,7 +119,16 @@ def status(user_id: str = Depends(get_current_user_id)):
     return {"connected": tokens is not None}
 
 
+@router.delete("/disconnect")
+def disconnect(user_id: str = Depends(get_current_user_id)):
+    delete_integration(user_id, PROVIDER)
+    return {"connected": False}
+
+
 def refresh_access_token(user_id: str, tokens: dict) -> dict:
+    if not tokens.get("refresh_token"):
+        raise access_expired(user_id, PROVIDER, "Gmail")
+
     response = httpx.post(
         GOOGLE_TOKEN_URL,
         data={
@@ -128,6 +138,10 @@ def refresh_access_token(user_id: str, tokens: dict) -> dict:
             "grant_type": "refresh_token",
         },
     )
+    # invalid_grant = Google no longer accepts this refresh token: the user revoked
+    # access, or (while the app is in "Testing") it's older than 7 days.
+    if response.status_code == 400 and response.json().get("error") == "invalid_grant":
+        raise access_expired(user_id, PROVIDER, "Gmail")
     response.raise_for_status()
     tokens.update(response.json())
 
