@@ -19,7 +19,7 @@ def _me(config: RunnableConfig) -> str:
 @tool
 def recent_slack_dms_tool(config: RunnableConfig, limit: int = 10) -> list[dict]:
     """The user's latest Slack direct messages (sent and received), newest first.
-    Each item has: from, text, time.
+    Each item has: from, with (who the chat is with), from_me (true if the user sent it), text, time.
     Use for "what's new on Slack", "my last Slack message", "did anyone DM me".
     """
     return fetch_recent_dms(_me(config), limit=limit)

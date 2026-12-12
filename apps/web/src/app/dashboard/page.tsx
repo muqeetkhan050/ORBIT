@@ -25,7 +25,9 @@ type Priority = {
   why: string;
   action: string;
   urgency: Urgency;
-  email_id: string;
+  // Older cached briefs (from before Slack was added) have no source: treat them as email.
+  source?: 'email' | 'slack';
+  email_id: string | null;
 };
 
 type MeetingPrep = {
@@ -39,7 +41,7 @@ type MeetingPrep = {
 type TodayData = {
   generated_at: string;
   date: string;
-  connected: { gmail: boolean; calendar: boolean };
+  connected: { gmail: boolean; calendar: boolean; slack?: boolean };
   meeting_count: number;
   schedule: { time: string; title: string }[];
   ai_error: string | null; // set when Gemini failed; the rest of the data is still valid
@@ -257,7 +259,7 @@ function LoadingState() {
   return (
     <div className="rounded-2xl border bg-white p-10 text-center shadow-sm">
       <RefreshCw size={22} className="mx-auto animate-spin text-gray-400" />
-      <p className="mt-4 text-sm font-medium text-gray-700">Reading your emails and calendar…</p>
+      <p className="mt-4 text-sm font-medium text-gray-700">Reading your emails, calendar and Slack…</p>
       <p className="mt-1 text-xs text-gray-400">
         The first load can take up to a minute. After that it&apos;s instant for 30 minutes.
       </p>
@@ -281,15 +283,22 @@ function PriorityRow({ priority }: { priority: Priority }) {
           {priority.action}
         </p>
       </div>
-      <a
-        href={gmailLink(priority.email_id)}
-        target="_blank"
-        rel="noopener noreferrer"
-        title="Open in Gmail"
-        className="h-fit rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-      >
-        <ExternalLink size={16} />
-      </a>
+      <div className="flex shrink-0 flex-col items-end gap-2">
+        <span className="font-mono text-[11px] uppercase text-gray-500">
+          {priority.source === 'slack' ? 'Slack' : 'Email'}
+        </span>
+        {priority.email_id && (
+          <a
+            href={gmailLink(priority.email_id)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open in Gmail"
+            className="h-fit rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+          >
+            <ExternalLink size={16} />
+          </a>
+        )}
+      </div>
     </div>
   );
 }
