@@ -10,6 +10,7 @@ from api.auth import get_current_user_id
 from api.config import USER_TIMEZONE
 from api.gmail import fetch_recent_emails
 from api.google_oauth import fetch_today_events
+from api.slack import fetch_recent_dms
 from api.llm import model
 from api.today_cache import CACHE_SECONDS, cache as _cache
 
@@ -27,7 +28,10 @@ class Priority(BaseModel):
     why: str = Field(description="One sentence: why this needs attention")
     action: str = Field(description="The concrete next step for the user, e.g. 'Call the bank to unblock the card'")
     urgency: Literal["high", "medium", "low"]
-    email_id: str = Field(description="The id of the email this came from, copied exactly")
+    source: Literal["email", "slack"] = Field(description="Where this came from")
+    email_id: str | None = Field(
+        default=None, description="For email items: the id of the email, copied exactly. null for Slack items"
+    )
 
 
 class MeetingPrep(BaseModel):
@@ -39,8 +43,8 @@ class MeetingPrep(BaseModel):
 
 
 class TodayBrief(BaseModel):
-    summary: str = Field(description="2-3 sentences: today's meetings with times, then the most important email items")
-    priorities: list[Priority] = Field(description="ONLY emails that need the user's attention or action. Empty if none.")
+    summary: str = Field(description="2-3 sentences: today's meetings with times, then the most important email/Slack items")
+    priorities: list[Priority] = Field(description="ONLY emails or Slack messages that need the user's attention or action. Empty if none.")
     prep: list[MeetingPrep] = Field(description="Upcoming events that need preparation: interviews, exams, presentations. Empty if none.")
 
 
@@ -69,6 +73,15 @@ def format_emails(emails: list[dict]) -> str:
     )
 
 
+def format_slack(messages: list[dict]) -> str:
+    if not messages:
+        return "(no recent Slack DMs)"
+    return "\n".join(
+        f"- {m['time']} | chat with: {m['with']} | from: {'the user' if m['from_me'] else m['from']} | {m['text']}"
+        for m in messages
+    )
+
+
 BRIEF_INSTRUCTIONS = """You are a personal chief of staff preparing the user's daily dashboard.
 Right now it is {now} ({tz}).
 
@@ -78,17 +91,23 @@ TODAY'S CALENDAR:
 EMAILS FROM THE LAST 48 HOURS:
 {emails}
 
+SLACK DIRECT MESSAGES (newest first):
+{slack}
+
 Rules:
 - priorities: include ONLY emails that need the user to act or decide (payments, deadlines,
   security/bank alerts, replies people are waiting for, interviews, official/visa matters).
   Skip newsletters, marketing, job-board suggestions and FYI notifications. Merge duplicates
   about the same thing into one priority. Order by urgency.
+- Slack priorities (source "slack", email_id null): only messages from the last 2 days where
+  someone else asks the user something or is waiting on them, and the user hasn't replied
+  later in the same chat. Ignore greetings, thanks, and messages the user sent.
 - prep: for interviews, exams, presentations or important meetings mentioned in the emails or
   calendar, give context (role, company, who, format) and a practical checklist tailored to it.
   E.g. a technical interview for a Junior Software Engineer -> data structures, a short project
   walkthrough, questions to ask them.
 - summary: start with today's meetings and their times ("No meetings today" if none), then the
-  1-2 most important email items. Plain language, no markdown.
+  1-2 most important email or Slack items. Plain language, no markdown.
 - Never invent facts, times or ids that are not in the data above."""
 
 
@@ -113,7 +132,22 @@ def gather_facts(user_id: str) -> tuple[list[dict] | None, list[dict] | None]:
     return events, emails
 
 
-def build_today_brief(events: list[dict] | None, emails: list[dict] | None) -> TodayBrief:
+def gather_slack(user_id: str) -> list[dict] | None:
+    """Recent Slack DMs, or None if Slack isn't connected or isn't answering.
+
+    Slack is extra context: if it fails, the brief is still built from Gmail and
+    Calendar instead of the whole dashboard showing an error.
+    """
+    try:
+        return fetch_or_none(lambda uid: fetch_recent_dms(uid, limit=20), user_id)
+    except Exception as error:
+        print(f"gather_slack failed: {error!r}")
+        return None
+
+
+def build_today_brief(
+    events: list[dict] | None, emails: list[dict] | None, slack: list[dict] | None = None
+) -> TodayBrief:
     """The THINKING layer: one Gemini call that turns the facts into a TodayBrief."""
     now = datetime.now(ZoneInfo(USER_TIMEZONE))
     prompt = BRIEF_INSTRUCTIONS.format(
@@ -121,6 +155,7 @@ def build_today_brief(events: list[dict] | None, emails: list[dict] | None) -> T
         tz=USER_TIMEZONE,
         events=format_events(events) if events is not None else "(Google Calendar not connected)",
         emails=format_emails(emails) if emails is not None else "(Gmail not connected)",
+        slack=format_slack(slack) if slack is not None else "(Slack not connected)",
     )
 
     # The key line: the model MUST answer as a TodayBrief (JSON schema enforced),
@@ -186,14 +221,15 @@ def get_today(refresh: bool = False, user_id: str = Depends(get_current_user_id)
     except Exception as error:
         print(f"gather_facts failed: {error!r}")
         raise HTTPException(status_code=503, detail="Couldn't reach Google right now. Try again in a minute.")
+    slack = gather_slack(user_id)
 
     ai_error = None
-    if events is None and emails is None:
+    if events is None and emails is None and slack is None:
         # Nothing connected: nothing for the AI to read, so don't spend a Gemini call.
-        brief = TodayBrief(summary="Connect Gmail and Google Calendar to see your day here.", priorities=[], prep=[])
+        brief = TodayBrief(summary="Connect Gmail, Google Calendar or Slack to see your day here.", priorities=[], prep=[])
     else:
         try:
-            brief = build_today_brief(events, emails)
+            brief = build_today_brief(events, emails, slack)
         except Exception as error:
             # Gemini busy (503/504) or out of quota (429). Degrade instead of failing:
             # the code-computed parts (date, meetings, schedule) still work without AI.
@@ -205,7 +241,7 @@ def get_today(refresh: bool = False, user_id: str = Depends(get_current_user_id)
     response = {
         "generated_at": now.isoformat(),
         "date": f"{now:%A, %d %B %Y}",
-        "connected": {"gmail": emails is not None, "calendar": events is not None},
+        "connected": {"gmail": emails is not None, "calendar": events is not None, "slack": slack is not None},
         # Counting is code's job, not the AI's: exact and free.
         "meeting_count": len(events or []),
         "schedule": format_schedule(events or []),

@@ -74,8 +74,18 @@ def readable_time(ts: str) -> str:
 
 
 
+def my_slack_id(user_id: str) -> str:
+    """The Slack user ID ("U...") of whoever this token belongs to: the user themself."""
+    return slack_api(user_id, "auth.test")["user_id"]
+
+
 def fetch_recent_dms(user_id: str, limit: int = 10) -> list[dict]:
-    """My latest direct messages (sent and received), newest first."""
+    """My latest direct messages (sent and received), newest first.
+
+    Each message says which chat it's in ("with") and whether I sent it ("from_me"),
+    so a reader can tell "Ali asked me something" from "I already answered Ali".
+    """
+    me = my_slack_id(user_id)
     conversations = slack_api(user_id, "conversations.list", types="im", limit=20)["channels"]
 
     messages = []
@@ -84,10 +94,14 @@ def fetch_recent_dms(user_id: str, limit: int = 10) -> list[dict]:
             history = slack_api(user_id, "conversations.history", channel=conversation["id"], limit=limit)
         except HTTPException:
             continue  # some DMs (like Slackbot's) can't be read with a user token: skip them
+        partner = conversation.get("user")  # in a DM, "user" is the other person
+        chat_with = user_name(user_id, partner) if partner else "?"
         for message in history["messages"]:
             sender = message.get("user")
             messages.append({
                 "from": user_name(user_id, sender) if sender else message.get("username", "a bot"),
+                "with": chat_with,
+                "from_me": sender == me,
                 "text": message.get("text", ""),
                 "time": readable_time(message["ts"]),
                 "ts": float(message["ts"]),
