@@ -18,6 +18,7 @@ from api.config import (
     USER_TIMEZONE,
 )
 from api.database import SessionLocal
+from api.integration_store import access_expired, delete_integration
 from api.models import Integration
 
 router = APIRouter()
@@ -29,6 +30,8 @@ PROVIDER = "slack"
 
 
 SLACK_API = "https://slack.com/api"
+# Slack errors that mean "this token is dead": reconnecting is the only fix.
+DEAD_TOKEN_ERRORS = {"invalid_auth", "not_authed", "token_revoked", "token_expired", "account_inactive"}
 
 
 def slack_api(user_id: str, method: str, **params) -> dict:
@@ -43,6 +46,8 @@ def slack_api(user_id: str, method: str, **params) -> dict:
     )
     data = response.json()
 
+    if data.get("error") in DEAD_TOKEN_ERRORS:
+        raise access_expired(user_id, PROVIDER, "Slack")
     if not data.get("ok"):
         raise HTTPException(status_code=502, detail=f"Slack error: {data.get('error')}")
     return data
@@ -243,3 +248,9 @@ def status(user_id: str = Depends(get_current_user_id)):
         "connected": integration is not None,
         "workspace": integration.team_name if integration else None,
     }
+
+
+@router.delete("/disconnect")
+def disconnect(user_id: str = Depends(get_current_user_id)):
+    delete_integration(user_id, PROVIDER)
+    return {"connected": False}

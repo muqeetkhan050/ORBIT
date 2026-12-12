@@ -9,6 +9,7 @@ import { CheckCircle2, Clock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/src/components/layout/page-header';
 import {
+  disconnect,
   fetchIntegrationStatus,
   findIntegration,
   startConnect,
@@ -33,6 +34,12 @@ export function AppPage({ id }: { id: string }) {
     startConnect(item).catch((err: Error) =>
       setNotice(item.apiPath ? `Couldn't start connecting ${item.name}. Try again.` : err.message),
     );
+  }
+
+  function disconnectApp() {
+    disconnect(item)
+      .then(() => setStatus({ connected: false }))
+      .catch((err: Error) => setNotice(err.message));
   }
 
   return (
@@ -71,10 +78,15 @@ export function AppPage({ id }: { id: string }) {
           </div>
 
           {status?.connected ? (
-            <span className="flex shrink-0 items-center gap-1.5 rounded-md border-2 border-ink bg-lime-300 px-3 py-1 text-sm font-bold">
-              <CheckCircle2 size={15} />
-              Connected
-            </span>
+            <div className="flex shrink-0 items-center gap-3">
+              <button onClick={disconnectApp} className="text-xs font-medium text-gray-500 underline hover:text-gray-800">
+                Disconnect
+              </button>
+              <span className="flex items-center gap-1.5 rounded-md border-2 border-ink bg-lime-300 px-3 py-1 text-sm font-bold">
+                <CheckCircle2 size={15} />
+                Connected
+              </span>
+            </div>
           ) : (
             status !== null && (
               <button onClick={connect} className="btn btn-primary shrink-0">
