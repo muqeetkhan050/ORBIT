@@ -101,6 +101,7 @@ def fetch_recent_dms(user_id: str, limit: int = 10) -> list[dict]:
             messages.append({
                 "from": user_name(user_id, sender) if sender else message.get("username", "a bot"),
                 "with": chat_with,
+                "with_id": partner,  # the other person's Slack id, for replying
                 "from_me": sender == me,
                 "text": message.get("text", ""),
                 "time": readable_time(message["ts"]),
