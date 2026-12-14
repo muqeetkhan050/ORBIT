@@ -34,6 +34,11 @@ SUPABASE_URL = os.environ["SUPABASE_URL"]
 # os.environ[...] (not .get) so a missing value crashes at startup with a clear error.
 FRONTEND_URL = os.environ["FRONTEND_URL"]
 
+# Encrypts saved OAuth tokens (Gmail, Calendar, Slack) in the database.
+# Losing it = saved tokens can't be read (users just reconnect). Leaking it = encryption is useless.
+# Use a DIFFERENT key in development and production.
+TOKEN_ENCRYPTION_KEY = os.environ["TOKEN_ENCRYPTION_KEY"]
+
 # Time zone for calendar events and for telling the agent what "today" is.
 # One value for now; later this should come from each user's settings.
 USER_TIMEZONE = "Australia/Brisbane"

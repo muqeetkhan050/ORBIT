@@ -55,6 +55,8 @@ jobs:
       FRONTEND_URL: http://localhost:3000
       SUPABASE_URL: https://example.supabase.co
       OAUTH_STATE_SECRET: ci-only-not-a-real-secret
+      # Fake, CI-only key (decodes to 'ci-only-not-a-real-key-000000000'). The CI database has no real tokens.
+      TOKEN_ENCRYPTION_KEY: Y2ktb25seS1ub3QtYS1yZWFsLWtleS0wMDAwMDAwMDA=
       GEMINI_API_KEY: ci-placeholder
       GOOGLE_CLIENT_ID: ci-placeholder
       GOOGLE_CLIENT_SECRET: ci-placeholder
