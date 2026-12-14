@@ -6,7 +6,7 @@
 // Slack summary), its route can render that content instead of / below this.
 
 import { CheckCircle2, Clock } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { PageHeader } from '@/src/components/layout/page-header';
 import {
   disconnect,
@@ -16,7 +16,7 @@ import {
   type IntegrationStatus,
 } from '@/src/lib/integrations';
 
-export function AppPage({ id }: { id: string }) {
+export function AppPage({ id, children }: { id: string; children?: ReactNode }) {
   const item = findIntegration(id);
   const Icon = item.icon;
   // null = still checking with the backend
@@ -96,8 +96,8 @@ export function AppPage({ id }: { id: string }) {
           )}
         </section>
 
-        {/* What this page will show */}
-        {item.features && (
+        {/* Connected + real content (e.g. the Slack summary): show it. Otherwise the preview list. */}
+        {status?.connected && children ? children : item.features && (
           <section className="rounded-2xl border bg-white shadow-sm">
             <div className="flex items-center justify-between border-b-2 border-ink px-6 py-4">
               <h2 className="heading-display text-xl">What you&apos;ll see here</h2>
