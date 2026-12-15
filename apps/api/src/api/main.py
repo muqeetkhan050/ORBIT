@@ -14,7 +14,15 @@ from api.tasks import router as tasks_router
 from api.slack import router as slack_router
 from api.slack_summary import router as slack_summary_router
 
-app = FastAPI()
+from api.config import IS_PRODUCTION
+
+app = FastAPI(
+    docs_url=None if IS_PRODUCTION else "/docs",
+    redoc_url=None if IS_PRODUCTION else "/redoc",
+    openapi_url=None if IS_PRODUCTION else "/openapi.json",
+)
+    
+
 
 app.add_middleware(
     CORSMiddleware,

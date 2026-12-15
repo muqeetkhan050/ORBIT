@@ -40,6 +40,11 @@ export function ChatWidget() {
     })
       .then((res) => res.json())
       .then((data) => {
+        // A 429 (too many messages) has no "message", only FastAPI's "detail".
+        if (data.detail && !data.message) {
+          setMessages((prev) => [...prev, { role: 'assistant', content: String(data.detail) }]);
+          return;
+        }
         setMessages((prev) => [
           ...prev,
           {
@@ -66,8 +71,20 @@ export function ChatWidget() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ approved }),
     })
-      .then((res) => res.json())
+      .then(async (res) => {
+        if (res.status === 429) {
+          // Rate limited: nothing was done, so bring the buttons back.
+          const { detail } = await res.json();
+          setMessages((prev) => [
+            ...prev.map((m, i) => (i === index ? { ...m, pending: false } : m)),
+            { role: 'assistant', content: String(detail) },
+          ]);
+          return null;
+        }
+        return res.json();
+      })
       .then((data) => {
+        if (!data) return;
         setMessages((prev) => [
           ...prev.map((m, i) =>
             i === index

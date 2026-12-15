@@ -59,3 +59,7 @@ SLACK_USER_SCOPES = [
     "users:read",
     "chat:write",
 ]
+
+
+ENVIRONMENT = os.environ.get("ENVIRONMENT", "development")
+IS_PRODUCTION = ENVIRONMENT == "production"
