@@ -11,8 +11,12 @@ from api.calendar_agent import calendar_agent
 from api.slack_agent import slack_agent
 from api.supervisor_tools import calendar_thread_id, gmail_thread_id, slack_thread_id
 from api.auth import get_current_user_id
+from api.rate_limit import rate_limit
 
 router = APIRouter()
+
+# /chat and /confirm each call Gemini; they share one budget per user.
+chat_limit = rate_limit(max_calls=20, per_seconds=60)
 
 
 
@@ -112,7 +116,7 @@ def has_pending_approval(config: dict) -> bool:
 
 
 @router.post("/chat")
-def chat(request: ChatRequest, user_id: str = Depends(get_current_user_id)):
+def chat(request: ChatRequest, user_id: str = Depends(chat_limit)):
     config = supervisor_config(user_id)
 
     try:
@@ -136,7 +140,7 @@ def chat(request: ChatRequest, user_id: str = Depends(get_current_user_id)):
 
 
 @router.post("/confirm")
-def confirm(request: ConfirmRequest, user_id: str = Depends(get_current_user_id)):
+def confirm(request: ConfirmRequest, user_id: str = Depends(chat_limit)):
     config = supervisor_config(user_id)
     decision = "approve" if request.approved else "reject"
 
