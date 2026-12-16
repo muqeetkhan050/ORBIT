@@ -30,7 +30,7 @@ class FakeModel:
     def with_structured_output(self, schema):
         return self
 
-    def invoke(self, prompt):
+    def invoke(self, prompt, config=None):
         self.prompts.append(prompt)
         if self.error:
             raise self.error

@@ -1,8 +1,14 @@
 # conftest.py is a special pytest file: everything defined here (called "fixtures")
 # is automatically available to every test file in this folder.
 
-import pytest
-from fastapi.testclient import TestClient
+import os
+
+# Tests must never send traces to Langfuse, even when your local .env has the keys.
+# Set before importing the app; load_dotenv doesn't overwrite variables already set.
+os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
 from api.auth import get_current_user_id
 from api.main import app

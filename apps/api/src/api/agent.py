@@ -12,6 +12,7 @@ from api.slack_agent import slack_agent
 from api.supervisor_tools import calendar_thread_id, gmail_thread_id, slack_thread_id
 from api.auth import get_current_user_id
 from api.rate_limit import rate_limit
+from api.tracing import trace_config
 
 router = APIRouter()
 
@@ -22,7 +23,11 @@ chat_limit = rate_limit(max_calls=20, per_seconds=60)
 
 def supervisor_config(user_id: str) -> dict:
     # One conversation per user, and user_id travels with it so tools can read it.
-    return {"configurable": {"thread_id": f"supervisor:{user_id}", "user_id": user_id}}
+    # trace_config adds Langfuse tracing (dev only); the session groups one user's chat.
+    return {
+        "configurable": {"thread_id": f"supervisor:{user_id}", "user_id": user_id},
+        **trace_config("chat", user_id=user_id, session_id=f"chat:{user_id}"),
+    }
 
 
 def extract_text(content) -> str:
@@ -47,7 +52,7 @@ def get_briefing(user_id: str = Depends(get_current_user_id)):
         "Summarize what needs my attention today in a short, clear briefing."
     )
 
-    response = model.invoke(prompt)
+    response = model.invoke(prompt, config=trace_config("briefing", user_id=user_id))
 
     return {"briefing": extract_text(response.content)}
 

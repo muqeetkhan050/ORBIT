@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from api.auth import get_current_user_id
 from api.config import USER_TIMEZONE
+from api.tracing import trace_config
 from api.gmail import fetch_recent_emails
 from api.google_oauth import fetch_today_events
 from api.slack import fetch_recent_dms
@@ -146,7 +147,10 @@ def gather_slack(user_id: str) -> list[dict] | None:
 
 
 def build_today_brief(
-    events: list[dict] | None, emails: list[dict] | None, slack: list[dict] | None = None
+    events: list[dict] | None,
+    emails: list[dict] | None,
+    slack: list[dict] | None = None,
+    user_id: str | None = None,
 ) -> TodayBrief:
     """The THINKING layer: one Gemini call that turns the facts into a TodayBrief."""
     now = datetime.now(ZoneInfo(USER_TIMEZONE))
@@ -161,7 +165,7 @@ def build_today_brief(
     # The key line: the model MUST answer as a TodayBrief (JSON schema enforced),
     # and LangChain hands us back a Python object.
     structured_model = model.with_structured_output(TodayBrief)
-    return structured_model.invoke(prompt)
+    return structured_model.invoke(prompt, config=trace_config("today", user_id=user_id))
 
 
 def ai_error_message(error: Exception) -> str:
@@ -229,7 +233,7 @@ def get_today(refresh: bool = False, user_id: str = Depends(get_current_user_id)
         brief = TodayBrief(summary="Connect Gmail, Google Calendar or Slack to see your day here.", priorities=[], prep=[])
     else:
         try:
-            brief = build_today_brief(events, emails, slack)
+            brief = build_today_brief(events, emails, slack, user_id=user_id)
         except Exception as error:
             # Gemini busy (503/504) or out of quota (429). Degrade instead of failing:
             # the code-computed parts (date, meetings, schedule) still work without AI.
