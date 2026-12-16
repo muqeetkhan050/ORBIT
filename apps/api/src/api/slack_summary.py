@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from api.auth import get_current_user_id
 from api.llm import model
 from api.slack import fetch_recent_dms, send_slack_message
+from api.tracing import trace_config
 
 router = APIRouter()
 
@@ -85,7 +86,8 @@ def build_summary(user_id: str) -> dict:
 
     try:
         digest = model.with_structured_output(SlackDigest).invoke(
-            DIGEST_INSTRUCTIONS.format(chats=format_chats(chats))
+            DIGEST_INSTRUCTIONS.format(chats=format_chats(chats)),
+            config=trace_config("slack-digest", user_id=user_id),
         )
     except Exception as error:
         print(f"slack digest failed: {error!r}")
