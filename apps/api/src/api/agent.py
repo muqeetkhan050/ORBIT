@@ -120,6 +120,45 @@ def has_pending_approval(config: dict) -> bool:
     return any(task.interrupts for task in state.tasks)
 
 
+def chat_history(state) -> list[dict]:
+    """The saved conversation as the chat UI shows it: only what the user typed and
+    the assistant's text answers. Tool calls and tool results are internal steps."""
+    messages = []
+    for m in state.values.get("messages", []):
+        if m.type == "human":
+            messages.append({"role": "user", "content": extract_text(m.content)})
+        elif m.type == "ai" and not getattr(m, "tool_calls", None):
+            text = extract_text(m.content)
+            if text.strip():
+                messages.append({"role": "assistant", "content": text})
+
+    # An action still waiting for Confirm/Cancel: show it again, with its buttons.
+    pending = [i for task in state.tasks for i in task.interrupts]
+    if pending:
+        payload = pending[0].value
+        messages.append({
+            "role": "assistant",
+            "content": payload["message"],
+            "action": payload["action"],
+            "params": payload["params"],
+        })
+    return messages
+
+
+@router.get("/history")
+def get_history(user_id: str = Depends(get_current_user_id)):
+    """The user's saved chat, so it survives a page reload. No AI call, so no rate limit."""
+    state = supervisor_graph.get_state({"configurable": {"thread_id": f"supervisor:{user_id}"}})
+    return {"messages": chat_history(state)}
+
+
+@router.delete("/history")
+def clear_history(user_id: str = Depends(get_current_user_id)):
+    """"New chat": forget the conversation (and any action waiting for Confirm)."""
+    reset_conversation(user_id)
+    return {"cleared": True}
+
+
 @router.post("/chat")
 def chat(request: ChatRequest, user_id: str = Depends(chat_limit)):
     config = supervisor_config(user_id)
