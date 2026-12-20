@@ -83,6 +83,18 @@ export default function RegisterPage() {
           {loading ? 'Creating account…' : 'Register'}
         </button>
 
+        <p className="text-center text-xs text-neutral-500">
+          By creating an account, you agree to our{' '}
+          <Link href="/terms" className="underline">
+            Terms
+          </Link>{' '}
+          and{' '}
+          <Link href="/privacy" className="underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
+
         <p className="text-center text-sm text-neutral-500">
           Already have an account?{' '}
           <Link href="/login" className="font-medium text-neutral-900 underline">
