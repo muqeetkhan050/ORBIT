@@ -15,6 +15,7 @@ import {
   Unplug,
 } from 'lucide-react';
 import { NavActions } from '@/src/components/landing/nav-actions';
+import { SiteFooter } from '@/src/components/landing/site-footer';
 
 const STEPS = [
   { title: 'Connect', text: 'Link Gmail, Google Calendar and Slack in a couple of clicks.' },
@@ -169,12 +170,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="border-t-2 border-ink">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-sm sm:px-6">
-          <span className="heading-display">Orbit</span>
-          <span className="font-mono text-xs text-gray-500">Your AI productivity workspace</span>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
